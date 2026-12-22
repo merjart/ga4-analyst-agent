@@ -1,0 +1,20 @@
+# Secrets : la clé API et l'ID du projet restent en local
+.env
+*.env
+!.env.example
+
+# Environnement Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Données de session locales d'ADK
+.adk/
+*.db
+
+# Éditeurs et système
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
