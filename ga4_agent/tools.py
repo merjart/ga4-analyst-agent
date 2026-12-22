@@ -80,11 +80,17 @@ def run_sql(query: str, tool_context: ToolContext = None) -> dict:
     if not rows:
         return {"status": "error", "message": "The query returned no rows. Check the filters and dates."}
 
-    # Garder une trace de la requête et de son résultat, pour le critique
+        # Garder une trace de la requête et de son résultat, pour le critique
     if tool_context is not None:
+        entry = {"query": query, "rows": rows}
         log = tool_context.state.get("temp:query_log", [])
-        tool_context.state["temp:query_log"] = log + [{"query": query, "rows": rows}]
+        tool_context.state["temp:query_log"] = log + [entry]
 
+        # Journal propre à chaque agent : quand plusieurs agents tournent en
+        # parallèle, aucun ne peut écraser les requêtes d'un autre
+        agent_key = f"temp:query_log_{tool_context.agent_name}"
+        agent_log = tool_context.state.get(agent_key, [])
+        tool_context.state[agent_key] = agent_log + [entry]
     return {
         "status": "success",
         "row_count": len(rows),
