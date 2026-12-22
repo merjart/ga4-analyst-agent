@@ -122,7 +122,7 @@ Chaque réponse de l'agent est recalculée de façon indépendante dans la conso
 | 3 | Which device category generated the most revenue? | ✅ Desktop, 208 815 $ (57,66 %) |
 | 4 | What are the top 5 products by revenue in January 2021? | ✅ 5 produits identiques |
 
-Le détail des réponses attendues, des observations et de la méthode est dans [`eval/eval_questions.md`](eval/eval_questions.md).
+**Boucle analyste / critique : validée.** Cinq tests supplémentaires couvrent chacun un risque différent : chiffre simple, période hors données, définition métier (panier moyen) et deux erreurs injectées volontairement dans l'analyste. Le critique a bloqué un chiffre gonflé de 5 % et l'a fait corriger au tour suivant. Le test d'arrondi a révélé une règle trop permissive, qui a été durcie.
 
 ---
 
@@ -216,7 +216,7 @@ Si la commande `adk` est bloquée par une stratégie de sécurité Windows, la m
 - [x] Outil `run_sql` sécurisé et testé
 - [x] Agent analyste avec instruction structurée, 4 réponses exactes sur 4
 - [x] Boucle analyste / critique implémentée
-- [ ] Valider la boucle analyste / critique sur le jeu d'évaluation
+- [x] Valider la boucle analyste / critique, y compris par injection d'erreurs
 - [ ] Ajouter un agent rédacteur pour un rapport final mis en forme
 - [ ] Étendre le jeu d'évaluation à une vingtaine de questions
 - [ ] Tableau de bord Looker Studio branché sur les mêmes données
