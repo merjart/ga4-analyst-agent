@@ -76,7 +76,9 @@ QUERIES RUN AND THEIR RAW RESULTS:
 {temp:query_log?}
 
 # WHAT TO CHECK
-1. Every number in the analyst answer appears in the raw results (rounding is fine).
+1. Every number in the analyst answer matches the raw results exactly, or rounded
+   to at most 2 decimals. The main figure given to the user must be the exact
+   result, never a figure rounded to tens, hundreds or thousands.
 2. Every query shown in the answer is in the raw results list.
 3. The queries answer the question: right period, right filters, right metric.
 4. The answer does not claim anything that the raw results do not support.
