@@ -6,7 +6,7 @@ from google.genai import types
 from .prompts import CRITIC_INSTRUCTION, SQL_ANALYST_INSTRUCTION
 from .tools import run_sql
 
-MODEL_NAME = "gemini-flash-latest"
+MODEL_NAME = "gemini-flash-lite-latest"
 RETRY_OPTIONS = types.HttpRetryOptions(initial_delay=2, attempts=5)
 STRICT = types.GenerateContentConfig(temperature=0)
 
