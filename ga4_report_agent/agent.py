@@ -73,7 +73,7 @@ report_writer = Agent(
 
 report_critic = Agent(
     name="report_critic",
-    model=make_model(),
+    model=Gemini(model="gemini-flash-latest", retry_options=RETRY_OPTIONS),
     description="Checks every figure of the report against the raw query results.",
     instruction=REPORT_CRITIC_INSTRUCTION,
     tools=[exit_loop],
