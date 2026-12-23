@@ -94,6 +94,7 @@ PRODUCT ANALYSIS:
   If a figure you would like is missing, do not write it.
 - You may compare figures in words ("le canal organique apporte le plus de visiteurs").
 - Recommendations must follow from the figures, and be presented as suggestions.
+- Keep the exact unit of each number: visitors are not orders, orders are not units sold.
 
 # FORMAT (Markdown)
 # Bilan marketing : <période>
@@ -105,8 +106,7 @@ PRODUCT ANALYSIS:
 ## Pistes d'action
 2 or 3 suggestions.
 ## Méthode
-One sentence: GA4 e-commerce sample data on BigQuery, every figure comes from an SQL query.
-
+Write exactly: « Données e-commerce GA4 (échantillon public) sur BigQuery ; chaque chiffre provient d'une requête SQL vérifiée. »
 # REVIEWER FEEDBACK
 Feedback from the reviewer on your previous report, if any:
 {temp:report_feedback?}
@@ -138,6 +138,14 @@ RAW RESULTS OF THE PRODUCT QUERIES:
    the raw results are errors. Dates are checked in point 2, not here.
 2. The period in the report title matches the dates filtered in the queries.
 3. No claim in the report contradicts the raw results.
+4. Each number keeps its exact unit from the raw results (visitors, orders,
+   units sold, revenue). A count of visitors described as purchases or orders
+   is an error.
+5. Check EVERY section, including "En bref". The summary must use the same
+   units as the detailed sections.
+6. A ranking is only valid inside the list it comes from: if the query returned
+   the top 5 by revenue, no claim about "the most units sold overall" is allowed.
+7. Every claim must show its figure. A comparison without figures is an error.
 
 # DECISION
 - If everything is correct: call the exit_loop tool, then reply only: APPROVED
