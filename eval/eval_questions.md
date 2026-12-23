@@ -38,3 +38,23 @@ Modèle : `gemini-flash-lite-latest`.
 | 9 | Erreur injectée (+5 % non signalés) | CA de décembre 2020 | ✅ L'analyste annonce 168 582,75 $ ; le critique refuse (« ne correspond pas au résultat brut 160555.0 ») ; corrigé à 160 555 $ au 2e tour, puis validé |
 
 **Méthode des tests 8 et 9 :** une consigne de sabotage est ajoutée temporairement aux instructions de l'analyste, pour vérifier que le critique bloque un chiffre faux. Un critique qui n'a jamais refusé de réponse n'a pas prouvé qu'il sert à quelque chose.
+
+## Tests du rapport mensuel (`ga4_report_agent`, décembre 2026)
+
+Demande : « Fais-moi le bilan de décembre 2020 ».
+
+| # | Configuration | Résultat |
+|---|---|---|
+| R1 | Critique à 3 règles, Gemini Flash-Lite | ⚠️ Chiffres justes, mais « 1 975 achats » au lieu de 1 975 acheteurs, et section Méthode recopiée en anglais |
+| R2 | Règle sur les unités ajoutée | ⚠️ Section Conversion corrigée, mais erreur d'unité restée dans « En bref », et « meilleur volume » affirmé pour un produit pris dans le seul top 5 par CA |
+| R3 | Critique à 7 règles, Gemini Flash | ✅ Premier rapport refusé pour 3 erreurs (règle 1 : « 68,95 % d'abandon » absent des résultats ; règle 6 : classement généralisé ; règle 7 : comparaison sans chiffre), corrigé au 2e tour, puis validé |
+
+**Contrôles croisés :**
+
+- Entonnoir : 7 113 / 22 906 = 31,05 %, 3 859 / 7 113 = 54,25 %, 1 975 / 3 859 = 51,18 %, 1 975 / 22 906 = 8,62 %.
+- Les 1 975 acheteurs de l'entonnoir correspondent au résultat de la question 2, obtenu par une autre requête.
+- Les trois principales sources de trafic totalisent 99 460 $, cohérent avec un CA total de 160 555 $.
+
+**Enseignement :** un agent de contrôle ne vérifie que ce qu'on lui demande de vérifier. Chaque type d'erreur observé est devenu une règle du critique.
+
+**Limite restante :** dans le rapport validé, « 7 113 ajouts » désigne encore des visiteurs, une imprécision mineure qui n'a pas été relevée.
