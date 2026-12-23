@@ -4,6 +4,11 @@
 
 Les chiffres ne viennent jamais du modèle : l'agent écrit la requête, un outil Python sécurisé l'exécute sur BigQuery, puis un second agent vérifie que chaque chiffre de la réponse provient bien des résultats réels.
 
+Le projet contient deux applications :
+
+- **`ga4_agent`** répond à une question ponctuelle (« Quel est le panier moyen de décembre 2020 ? ») avec une boucle analyste / critique.
+- **`ga4_report_agent`** produit un bilan marketing mensuel : trois analystes travaillent en parallèle, un rédacteur sans accès aux données assemble le rapport, et un critique le vérifie chiffre par chiffre.
+
 `Python` · `Google ADK` · `Gemini` · `BigQuery` · `SQL` · `Google Cloud`
 
 ---
@@ -12,6 +17,7 @@ Les chiffres ne viennent jamais du modèle : l'agent écrit la requête, un outi
 
 - [Exemple](#exemple)
 - [Architecture](#architecture)
+- [Rapport mensuel multi-agents](#rapport-mensuel-multi-agents)
 - [Un outil SQL sécurisé](#un-outil-sql-sécurisé)
 - [Évaluation](#évaluation)
 - [Données](#données)
@@ -91,6 +97,38 @@ Le critique n'a **pas** accès à BigQuery : il ne peut que comparer ce qui a r�
 
 ---
 
+## Rapport mensuel multi-agents
+
+![Pipeline de rapport mensuel](docs/images/report_pipeline.png)
+
+À la demande « Fais-moi le bilan de décembre 2020 », l'application [`ga4_report_agent`](ga4_report_agent/agent.py) enchaîne deux étapes dans un `SequentialAgent` :
+
+1. **Analyses en parallèle (`ParallelAgent`, schéma fan-out / fan-in).** Trois analystes indépendants interrogent BigQuery en même temps : sources d'acquisition, entonnoir de conversion (vue produit → panier → paiement → achat) et meilleurs produits.
+2. **Rédaction et vérification (`LoopAgent`, 3 tours maximum).** Un rédacteur assemble le rapport, puis un critique le compare aux résultats bruts des requêtes. Tant qu'un chiffre ne correspond pas, le rapport repart chez le rédacteur avec la liste des corrections.
+
+| Agent | Rôle | Outil | Modèle |
+|---|---|---|---|
+| `traffic_analyst` | Visiteurs, commandes et CA par source de trafic | `run_sql` | Gemini Flash-Lite |
+| `funnel_analyst` | Visiteurs à chaque étape de l'entonnoir et taux de passage | `run_sql` | Gemini Flash-Lite |
+| `product_analyst` | Top 5 des produits par CA, avec les quantités | `run_sql` | Gemini Flash-Lite |
+| `report_writer` | Rédige le rapport à partir des trois analyses uniquement | aucun | Gemini Flash-Lite |
+| `report_critic` | Vérifie chaque chiffre, la période, les unités et les classements | `exit_loop` | Gemini Flash |
+
+**Choix de conception**
+
+- **Moindre privilège** : le rédacteur n'a aucun outil. Il ne peut que reprendre des chiffres déjà calculés, que le critique peut retrouver dans les journaux de requêtes.
+- **Une clé d'état par agent** : agents parallèles et état de session partagé font courir un risque d'écrasement (condition de course). Chaque analyste écrit donc dans sa propre clé (`temp:analysis_traffic`…), et `run_sql` tient un journal par agent (`temp:query_log_<agent>`).
+- **Un modèle plus fort pour le contrôle** : les agents qui produisent tournent sur Flash-Lite, le critique sur Flash. Le contrôle est l'étape où une erreur coûte le plus cher, et il ne représente qu'un appel par tour.
+- **Des règles issues des erreurs observées** : le critique applique 7 règles ([`prompts.py`](ga4_report_agent/prompts.py)). Les règles sur les unités, les classements et les affirmations sans chiffre ont été ajoutées après des erreurs réellement constatées en test.
+
+**Extrait du rapport validé (décembre 2020) :**
+
+> **Conversion.** 22 906 visiteurs ont consulté des articles, 7 113 les ont ajoutés au panier (31,05 %), 3 859 ont débuté le paiement (54,25 % du panier) et 1 975 ont finalisé l'achat (51,18 % du checkout). Le taux de conversion global de la vue article à l'achat s'établit à 8,62 %.
+
+Les 1 975 acheteurs retrouvés par l'analyste de l'entonnoir correspondent au chiffre de référence de l'évaluation, obtenu par une requête différente.
+
+---
+
 ## Un outil SQL sécurisé
 
 ![Les trois contrôles de run_sql](docs/images/safety_checks.png)
@@ -124,6 +162,8 @@ Chaque réponse de l'agent est recalculée de façon indépendante dans la conso
 
 **Boucle analyste / critique : validée.** Cinq tests supplémentaires couvrent chacun un risque différent : chiffre simple, période hors données, définition métier (panier moyen) et deux erreurs injectées volontairement dans l'analyste. Le critique a bloqué un chiffre gonflé de 5 % et l'a fait corriger au tour suivant. Le test d'arrondi a révélé une règle trop permissive, qui a été durcie.
 
+**Rapport mensuel : validé après trois itérations.** Les deux premiers rapports avaient des chiffres justes, mais des erreurs de sens (« 1 975 achats » au lieu de 1 975 acheteurs, un classement généralisé à tort). Avec les règles renforcées et un critique sur Gemini Flash, le troisième essai a été refusé une fois pour trois erreurs, corrigé au tour suivant, puis validé.
+
 ---
 
 ## Données
@@ -149,6 +189,10 @@ ga4-analyst-agent
 │   ├── prompts.py        # instructions des deux agents
 │   ├── tools.py          # outil run_sql et ses contrôles
 │   └── .env.example      # modèle de configuration
+├── ga4_report_agent/
+│   ├── __init__.py
+│   ├── agent.py          # pipeline de rapport (Sequential, Parallel, Loop)
+│   └── prompts.py        # instructions des 3 analystes, du rédacteur et du critique
 ├── eval/
 │   └── eval_questions.md # jeu d'évaluation
 ├── docs/images/          # schémas du README
@@ -182,7 +226,7 @@ gcloud auth application-default set-quota-project VOTRE_ID_DE_PROJET
 
 **3. Configurer l'agent**
 
-Copier `ga4_agent/.env.example` en `ga4_agent/.env`, puis y renseigner la clé API et l'ID du projet. Le fichier `.env` est exclu du dépôt par le `.gitignore`.
+Copier `ga4_agent/.env.example` en `ga4_agent/.env`, puis y renseigner la clé API et l'ID du projet. Copier ensuite ce `.env` dans `ga4_report_agent/` : chaque application lit son propre fichier. Les fichiers `.env` sont exclus du dépôt par le `.gitignore`.
 
 **4. Vérifier la connexion, puis l'outil**
 
@@ -194,8 +238,9 @@ python test_tools.py
 **5. Lancer l'agent**
 
 ```bash
-adk web          # interface web, avec le détail des appels d'outils
-adk run ga4_agent   # conversation dans le terminal
+adk web                    # interface web : choisir ga4_agent ou ga4_report_agent
+adk run ga4_agent          # questions-réponses dans le terminal
+adk run ga4_report_agent   # rapport mensuel dans le terminal
 ```
 
 Si la commande `adk` est bloquée par une stratégie de sécurité Windows, la même commande fonctionne avec `python -m google.adk.cli web`.
@@ -207,6 +252,8 @@ Si la commande `adk` est bloquée par une stratégie de sécurité Windows, la m
 - **Données anonymisées** : certains identifiants de commande sont remplacés par une valeur générique, ce qui peut sous-estimer légèrement le nombre de commandes distinctes. Les revenus ne sont pas concernés.
 - **Période fixe** : les données s'arrêtent au 31 janvier 2021, et l'agent refuse de répondre au-delà.
 - **Disponibilité du modèle** : en cas de forte demande sur Gemini (erreur 503), les nouvelles tentatives automatiques peuvent ne pas suffire.
+- **Le critique reste un modèle** : il vérifie bien l'existence des chiffres, moins bien leur sens. Dans un rapport validé, « 7 113 ajouts » désigne encore 7 113 visiteurs ayant ajouté au panier. Une vérification humaine reste utile avant diffusion.
+- **Quotas de l'offre gratuite** : trois agents en parallèle multiplient les appels au modèle et peuvent déclencher des erreurs 429.
 - **Contrôle lecture seule par mots-clés** : il bloque les requêtes de modification, mais peut aussi refuser une requête qui contient l'un de ces mots dans un texte entre guillemets.
 
 ---
@@ -217,7 +264,7 @@ Si la commande `adk` est bloquée par une stratégie de sécurité Windows, la m
 - [x] Agent analyste avec instruction structurée, 4 réponses exactes sur 4
 - [x] Boucle analyste / critique implémentée
 - [x] Valider la boucle analyste / critique, y compris par injection d'erreurs
-- [ ] Ajouter un agent rédacteur pour un rapport final mis en forme
+- [x] Rapport mensuel : 3 analystes en parallèle, rédacteur sans outils, critique renforcé
 - [ ] Étendre le jeu d'évaluation à une vingtaine de questions
 - [ ] Tableau de bord Looker Studio branché sur les mêmes données
 - [ ] Exposer `run_sql` comme serveur MCP, utilisable par d'autres agents
@@ -228,9 +275,9 @@ Si la commande `adk` est bloquée par une stratégie de sécurité Windows, la m
 
 | Domaine | Ce que montre le projet |
 |---|---|
-| IA agentique | Agents Google ADK, outil Python avec `ToolContext`, système multi-agents en boucle, état de session |
-| IA générative | Instruction structurée, paramétrage du modèle, garde-fous contre les hallucinations |
-| Évaluation | Vérification indépendante de chaque réponse, jeu de tests documenté |
+| IA agentique | Agents Google ADK, outil Python avec `ToolContext`, workflows `SequentialAgent`, `ParallelAgent` et `LoopAgent`, état de session partagé sans collision |
+| IA générative | Instruction structurée, paramétrage du modèle, garde-fous contre les hallucinations, choix du modèle selon le rôle |
+| Évaluation | Vérification indépendante de chaque réponse, jeu de tests par type de risque, injection d'erreurs |
 | SQL et BigQuery | `UNNEST`, fonctions de fenêtre, tables partitionnées par date, maîtrise du volume lu |
 | Google Cloud | Projet GCP, bac à sable BigQuery, gcloud CLI, identifiants ADC |
 | Qualité logicielle | Tests des contrôles, secrets hors du dépôt, historique Git par composant |
